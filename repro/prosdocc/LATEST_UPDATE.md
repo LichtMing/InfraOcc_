@@ -77,19 +77,20 @@ configs, and final checkpoints are still required.
 
 ## Current continuation state
 
-No model training has been launched. Dataset upload runs in the workstation
-user service infraocc-prosd-data-prosd_20261115T015944Z; its log is in the
-original InfraOcc_/reports/prosdocc/data-transfer.log. Completed archive parts
-are tracked in this worktree's reports/prosdocc/transfer directory.
+The original transfer has completed. Full destination SHA-256 verification
+passed in job 1251658; all weights have been transferred. The CUDA build,
+plugin import, pip check and strict C/L/M checkpoint audits passed. Job 1251668
+also verified complete frontend initialization parameter coverage.
 
-The next gates are: finish/verify environment 1251653, finish transfer and run
-full destination checksums, transfer author final weights and initialization,
-install project CUDA ops, generate metadata/scales using the unchanged author
-tools, execute plugin/strict-checkpoint admission and real GPU pilots, then
-train C/L/M with the approved batch fallback. The added entry.py resolves the
-base/plugin duplicate dataset registration and registers the supplied LiDAR
-encoders without editing author model or preprocessing files. Its actual
-import still requires environment admission.
+Author-checkpoint inference is running in jobs 1251670 (C), 1251671 (L),
+1251672 (M), overlapping native multi-scale label generation 1251667.
+This is evaluation, not completed training. Real 100-update DDP pilots and
+the 36-epoch training sequence follow the admission gates. Live jobs and any
+later changes are recorded in reports/prosdocc/controller.json.
+
+See IMPLEMENTATION_REPORT.md for the complete reconstruction report,
+environment deviations, dataset-registration fix, MMCV/PyTorch transport
+compatibility, evaluation coverage, resume admission and verified cleanup.
 
 Model settings are kept as supplied, including raw bypass disabled, static
 prior disabled, and the geometric-scaling term. Their differences from the

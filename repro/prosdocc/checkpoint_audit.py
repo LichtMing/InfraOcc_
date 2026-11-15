@@ -21,13 +21,18 @@ def main():
     state = obj.get('state_dict', obj)
     state = {key.removeprefix('module.'): value for key, value in state.items()}
     expected = model.state_dict()
+    buffers = dict(model.named_buffers())
     adaptations = []
     for key in list(state):
-        # One camera checkpoint saves an inactive zero-valued nonlearned buffer.
-        if key.endswith('.dynamic_predictor.raw_bypass_scale_fixed') and key not in expected:
-            if model.occupancy_head.dynamic_predictor.use_raw_feature_bypass or torch.count_nonzero(state[key]).item():
-                raise ValueError('Cannot discard an active/nonzero raw bypass buffer')
-            adaptations.append({'key': key, 'reason': 'inactive zero buffer; current code marks it nonpersistent'})
+        # The released code marks deterministic label maps/loss weights and an
+        # inactive bypass scale nonpersistent. Older checkpoints saved them.
+        # Accept only an actual declared buffer with exactly identical values;
+        # learned parameters and other unexpected keys remain hard failures.
+        if key not in expected and key in buffers:
+            actual, saved = buffers[key].cpu(), state[key].cpu()
+            if actual.shape != saved.shape or not torch.equal(actual, saved):
+                raise ValueError(f'Checkpoint nonpersistent buffer differs from author config: {key}')
+            adaptations.append({'key': key, 'reason': 'identical deterministic buffer; released code marks it nonpersistent'})
             del state[key]
     missing = sorted(set(expected) - set(state))
     unexpected = sorted(set(state) - set(expected))

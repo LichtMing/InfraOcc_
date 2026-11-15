@@ -87,3 +87,4 @@ projects/*
 projects/ProSDOcc/ckpt_final
 projects/ProSDOcc/checkpoints/
 projects/ProSDOcc/preprocess/*.npz
+/reports/prosdocc/
