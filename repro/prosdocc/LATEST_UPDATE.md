@@ -60,6 +60,36 @@ configs, and final checkpoints are still required.
   random stdin stream passed SHA-256 verification, so the production transfer
   uses tar over CPU-only Slurm steps with per-sensor completion markers.
   Final full-file checksums remain a separate required admission gate.
+- The public same-name initialization (233,050,405 bytes) has been downloaded
+  from STCOcc's documented link. Its SHA-256 and namespace are recorded in
+  initialization_source.json; exact model coverage remains to be verified.
+- CPU bootstrap 1251645 installed torch 2.7.1/cu128 successfully, then hit a
+  legacy editable-install incompatibility: new setuptools spawned an isolated
+  build without pkg_resources. The bootstrap now pins setuptools 59.5.0 and
+  follows the author's explicit build_ext --inplace step. NumPy/Matplotlib ABI
+  compatibility is also checked rather than assuming pip success proves imports.
+- The CPU import test confirmed NumPy 2.0.2 / Matplotlib 3.5.3 ABI failure
+  (_ARRAY_API / numpy.core.multiarray). The new bootstrap uses NumPy 1.26.4;
+  this is an environment compatibility deviation, not a model/loss change.
+  Replacement CPU build job: 1251653.
+- Source-file audit completed: 46,467 files, 53,862,625,686 bytes; exactly one
+  empty camera image. The full SHA-256 manifest is under reports/prosdocc.
+
+## Current continuation state
+
+No model training has been launched. Dataset upload runs in the workstation
+user service infraocc-prosd-data-prosd_20261115T015944Z; its log is in the
+original InfraOcc_/reports/prosdocc/data-transfer.log. Completed archive parts
+are tracked in this worktree's reports/prosdocc/transfer directory.
+
+The next gates are: finish/verify environment 1251653, finish transfer and run
+full destination checksums, transfer author final weights and initialization,
+install project CUDA ops, generate metadata/scales using the unchanged author
+tools, execute plugin/strict-checkpoint admission and real GPU pilots, then
+train C/L/M with the approved batch fallback. The added entry.py resolves the
+base/plugin duplicate dataset registration and registers the supplied LiDAR
+encoders without editing author model or preprocessing files. Its actual
+import still requires environment admission.
 
 Model settings are kept as supplied, including raw bypass disabled, static
 prior disabled, and the geometric-scaling term. Their differences from the

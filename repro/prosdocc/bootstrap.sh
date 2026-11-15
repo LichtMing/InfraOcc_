@@ -9,7 +9,7 @@ MAMBA=/Midgard/home/hongen/miniforge3/bin/mamba
 mkdir -p "$NODE_ROOT/tmp" "$NODE_ROOT/pip-cache" "$NODE_ROOT/build"
 export TMPDIR="$NODE_ROOT/tmp" PIP_CACHE_DIR="$NODE_ROOT/pip-cache"
 export CUDA_HOME="$ENV_PREFIX" CUDACXX="$ENV_PREFIX/bin/nvcc"
-export TORCH_CUDA_ARCH_LIST=8.6 MAX_JOBS=8
+export TORCH_CUDA_ARCH_LIST=8.6 MAX_JOBS=4
 if [[ ! -x "$ENV_PREFIX/bin/python" ]]; then
   test ! -e "$ENV_PREFIX" || { printf '%s\n' 'Unexpected existing environment'; exit 2; }
   "$MAMBA" create -y -p "$ENV_PREFIX" -c conda-forge -c nvidia \
@@ -19,7 +19,7 @@ export PATH="$ENV_PREFIX/bin:$PATH"
 export CC="$ENV_PREFIX/bin/x86_64-conda-linux-gnu-cc"
 export CXX="$ENV_PREFIX/bin/x86_64-conda-linux-gnu-c++"
 python -m pip install torch==2.7.1 torchvision==0.22.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cu128
-python -m pip install numpy==2.0.2 numba==0.60.0 ninja 'setuptools<81' wheel \
+python -m pip install numpy==1.26.4 numba==0.60.0 ninja setuptools==59.5.0 wheel \
   yapf==0.40.1 addict packaging Pillow pyyaml termcolor tqdm scipy \
   networkx==2.8.8 pyquaternion pycocotools einops tensorboard prettytable \
   terminaltables scikit-image scikit-learn plyfile shapely 'opencv-python<4.12' \
@@ -35,7 +35,8 @@ p=Path('setup.py')
 s=p.read_text().replace('-std=c++14', '-std=c++17')
 p.write_text(s)
 PY
-MMCV_WITH_OPS=1 FORCE_CUDA=1 python -m pip install -v -e . --no-build-isolation
+MMCV_WITH_OPS=1 FORCE_CUDA=1 python setup.py build_ext --inplace
+MMCV_WITH_OPS=1 FORCE_CUDA=1 python -m pip install -v -e . --no-build-isolation --no-deps
 python -m pip install mmdet==2.28.2 mmsegmentation==0.30.0 --no-deps
 python -m pip freeze > "$RUN_ROOT/artifacts/environment_initial.txt"
 python -m pip check

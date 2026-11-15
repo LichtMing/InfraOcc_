@@ -1,0 +1,17 @@
+{
+  "filename": "forward_projection-r50-4d-stereo-pretrained.pth",
+  "bytes": 233050405,
+  "sha256": "d100a56664725024c4f43295fef2cdd054c6fc62c30bed783aea293774058a5e",
+  "source_readme": "https://github.com/lzzzzzm/STCOcc/blob/main/README.md",
+  "download_url": "https://drive.usercontent.google.com/download?id=18Mxghwok1mlD1Pu2b16jjE13tszaxJUr&export=download&confirm=t",
+  "source_description": "STCOcc official renamed BEVDet pretrained frontend",
+  "parameter_namespace_examples": [
+    "forward_projection.pts_bbox_head.shared_conv.conv.weight",
+    "forward_projection.pts_bbox_head.shared_conv.bn.weight",
+    "forward_projection.pts_bbox_head.shared_conv.bn.bias",
+    "forward_projection.pts_bbox_head.shared_conv.bn.running_mean",
+    "forward_projection.pts_bbox_head.shared_conv.bn.running_var"
+  ],
+  "model_parameter_coverage_verified": false,
+  "author_exact_hash_available": false
+}
