@@ -102,7 +102,7 @@ class Controller:
         local.write_text(json.dumps(obj,indent=2)+'\n')
         return obj
 
-    def submit(self,key,command,gpus,cpus,memory,hours=3,dependency=None):
+    def submit(self,key,command,gpus,cpus,memory,hours=3,dependency=None,dependency_type='afterany'):
         if key in self.state['jobs']:
             return self.state['jobs'][key]['job_id']
         name='psd-'+key+'-'+RUN['run_id'].split('T')[-1]
@@ -112,7 +112,8 @@ class Controller:
               '--signal=B:USR1@300',f'--output={REMOTE}/logs/{name}-%j.out',
               f'--error={REMOTE}/logs/{name}-%j.err']
         if dependency:
-            args.append(f'--dependency=afterany:{int(dependency)}')
+            assert dependency_type in ('afterany','afterok')
+            args.append(f'--dependency={dependency_type}:{int(dependency)}')
         args+=['--wrap',command]
         result=remote(shlex.join(args))
         if not re.fullmatch(r'\d+(?:;[^\s]+)?',result):
@@ -147,7 +148,8 @@ class Controller:
             stage=f'pilot_{gpus}x{batch}_{precision}'
             key=f'{track}-{stage}'
             command=shlex.join(['bash',REMOTE+'/code/repro/prosdocc/gpu_job.sh',track,stage,str(gpus),str(batch),precision])
-            job=self.submit(key,command,gpus,24 if gpus==4 else 40,128 if gpus==4 else 192,hours=2)
+            job=self.submit(key,command,gpus,24 if gpus==4 else 40,128 if gpus==4 else 192,
+                            hours=2,dependency=self.state['prepare_job'],dependency_type='afterok')
             result=self.wait(job,allow_failure=True)
             if result['state']=='COMPLETED' and result['code']==0:
                 value=self.artifact(f'{track}/{stage}.json')
@@ -203,7 +205,8 @@ class Controller:
                 raise RuntimeError(f'{track} author-checkpoint discrepancy needs investigation: {delta}')
             # Author-weight inference reads full-resolution GT only. It can
             # overlap generation of training-only multi-scale targets.
-            self.wait(self.state['prepare_job'])
+            self.state['phase']='training_admission'
+            self.save()
             choice=self.pilot(track)
             if choice is None:
                 self.state['tracks'][track].update(terminal=True,status='stopped_gpu_capacity')
