@@ -20,6 +20,7 @@ def main():
     assert receipt['complete'] and receipt['run_id'] == run['run_id']
     assert receipt['archive_sha256'] == export['sha256']
     assert state['phase'] == 'ready_for_verified_download'
+    assert state['complete'], 'Incomplete model training must retain preparation for recovery'
     assert set(state['tracks']) == set(run['tracks'])
     assert all(track['terminal'] for track in state['tracks'].values())
     # squeue is a scheduler query, not sacct's missing compute-node library.

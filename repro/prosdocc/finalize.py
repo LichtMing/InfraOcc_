@@ -98,7 +98,7 @@ def main():
     remote('cp '+shlex.quote(REMOTE+'/code/repro/prosdocc/run.json')+' '+
            shlex.quote(REMOTE+'/artifacts/run.json'))
     # Keep controller evidence with the export, before node-local paths vanish.
-    subprocess.run(['rsync', '-a', '-e', shlex.join(SSH),
+    subprocess.run(['rsync', '-a', '-e', shlex.join(SSH[:-1]),
                     str(folder/'controller.json'),
                     'hongen@moria.csc.kth.se:'+REMOTE+'/artifacts/controller.json'], check=True)
     job = submit_cpu('export', shlex.join([RUN['env_prefix']+'/bin/python', '-m',
@@ -145,8 +145,16 @@ def main():
             saved = json.loads((directory/'recomputed_metrics.json').read_text())
             local = json.loads((directory/'locally_recomputed.json').read_text())
             assert saved['confusion_matrix'] == local['confusion_matrix'], (track, kind)
+    if not state.get('complete'):
+        # Capacity-stopped tracks are not completed 36-epoch experiments.
+        # Preserve the expensive prepared environment/data for a revised run,
+        # while still securing all diagnostic results locally.
+        write_status(status_path, phase='downloaded_verified_training_incomplete',
+                     complete=False, cluster_retained=True, local_results=str(target),
+                     archive_sha256=export['sha256'], tracks=state['tracks'])
+        return
     all_run_jobs_terminal(state)
-    subprocess.run(['rsync', '-a', '-e', shlex.join(SSH), str(receipt),
+    subprocess.run(['rsync', '-a', '-e', shlex.join(SSH[:-1]), str(receipt),
                     'hongen@moria.csc.kth.se:'+REMOTE+'/artifacts/download_verified.json'], check=True)
     # Only the run-owned node directory and dedicated run-owned environment
     # are removed. Shared miniforge package caches and other environments stay.
