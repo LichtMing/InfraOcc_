@@ -12,6 +12,14 @@
     "forward_projection.pts_bbox_head.shared_conv.bn.running_mean",
     "forward_projection.pts_bbox_head.shared_conv.bn.running_var"
   ],
-  "model_parameter_coverage_verified": false,
-  "author_exact_hash_available": false
+  "model_parameter_coverage_verified": true,
+  "coverage_evidence": "artifacts/initialization_audit.json from CPU admission 1251668",
+  "author_exact_hash_available": false,
+  "imagenet_cache": {
+    "filename": "resnet50-0676ba61.pth",
+    "url": "https://download.pytorch.org/models/resnet50-0676ba61.pth",
+    "bytes": 102530333,
+    "sha256": "0676ba61b6795bbe1773cffd859882e5e297624d384b6993f7c9e683e722fb8a",
+    "reason": "precache the unchanged torchvision://resnet50 initialization after a stalled Python download"
+  }
 }
