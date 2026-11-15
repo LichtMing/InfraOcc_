@@ -82,4 +82,8 @@ work_dirs/*
 mmdet3d/.mim/tools
 mmcv_src/
 build/
-projects/
+projects/*
+!projects/ProSDOcc/
+projects/ProSDOcc/ckpt_final
+projects/ProSDOcc/checkpoints/
+projects/ProSDOcc/preprocess/*.npz

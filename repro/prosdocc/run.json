@@ -1,0 +1,18 @@
+{
+  "run_id": "prosd_20261115T015944Z",
+  "account": "hongen",
+  "node": "arwen",
+  "partition": "pdebug",
+  "remote_root": "/Midgard/home/hongen/projects/InfraOcc-ProSDOcc/prosd_20261115T015944Z",
+  "node_root": "/local_storage/users/hongen/infraocc-prosdocc/prosd_20261115T015944Z",
+  "env_prefix": "/Midgard/home/hongen/miniforge3/envs/infraocc-prosdocc",
+  "tracks": ["c", "l", "m"],
+  "epochs": 36,
+  "seed": 0,
+  "global_batch": 16,
+  "batch_candidates": [[4, 4], [8, 2]],
+  "author_initialization_required": true,
+  "max_segments_per_track": 8,
+  "segment_hours": 47,
+  "cleanup_requires_local_verification": true
+}
