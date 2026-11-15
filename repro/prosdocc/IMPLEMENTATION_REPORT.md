@@ -18,6 +18,7 @@
 | `tools/infraocc/common.py` 不存在，插件导入依赖其中两函数 | 重建参考坐标变换与语义网格重采样；恒等、平移、90°旋转/逆变换、非法矩阵四项测试通过 | 主配置未启用 reanchoring，不进入该分支 |
 | 插件未导出 occupancy 数据集；基库又注册同名类 | `entry.py` 只移除基库冲突注册，显式导入作者数据集与已有 LiDAR 编码器，并断言来源 | 确保使用作者实现 |
 | MMCV 1.7 的 scatter 传整数设备号，PyTorch 2.7 要求 torch.device | `compat.py` 在此传输接口转换类型 | 不修改网络或损失 |
+| MMCV DDP 验证入口访问 PyTorch 已删除的 replicated-tensor 属性 | 保留 DataContainer scatter 后调用当前 PyTorch 的原生 DDP forward；CPU 小模型实际验证前向/反向 | 不修改网络或损失 |
 | 旧 C checkpoint 保存了新代码标记 nonpersistent 的固定 buffer | 逐项验证为已声明 buffer、形状与值完全相同，再移除；其他 tensor 严格加载 | 不忽略参数缺失或形状错误 |
 | PKL 和多尺度监督未提供 | 用最新作者工具从已有 InfraOcc 生成 | 无算法重写 |
 | 原始图像有空文件 | 有效索引包装器保留原始 metadata，不改变 stereo 历史帧选择 | C/M 评估覆盖率有变化 |
