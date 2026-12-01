@@ -29,9 +29,15 @@ def main():
     p.add_argument('--pilot-updates', type=int, default=0)
     p.add_argument('--stop-after-epoch', type=int, default=0)
     p.add_argument('--resume', default=None)
+    # Checkpoint-only verification extras (defaults reproduce the original behaviour).
+    p.add_argument('--variant', choices=['prosd','plain'], default='prosd')
+    p.add_argument('--reanchor-translation', type=float, nargs=3, default=None)
+    p.add_argument('--reanchor-yaw', type=float, default=0.0)
     args=p.parse_args()
     bootstrap()
-    author=Path(f'projects/ProSDOcc/configs/infraocc_{args.track}_4x4_36e_prosd.py')
+    if args.variant=='plain' and args.track!='c':
+        raise SystemExit('The authors only released a camera Plain configuration')
+    author=Path(f'projects/ProSDOcc/configs/infraocc_{args.track}_4x4_36e_{args.variant}.py')
     cfg=Config.fromfile(str(author))
     cfg.gpu_ids=list(range(args.gpus))
     cfg.num_gpus=args.gpus
@@ -44,6 +50,24 @@ def main():
             raise RuntimeError('Camera input audit must finish before generating runtime config')
         for split in ('val','test'):
             cfg.data[split]=dict(type='ProSDValidSubset',dataset=cfg.data[split],indices_file=str(valid))
+    if args.reanchor_translation is not None or args.reanchor_yaw:
+        # Paper Table 12: author transform re-anchors all sensor poses before any
+        # loading step; the dataset discovers it and warps GT identically.
+        reanchor=dict(type='InfraOccEgoFrameReanchoring',
+                      translation=tuple(args.reanchor_translation or (0.0,0.0,0.0)),
+                      yaw_deg=float(args.reanchor_yaw))
+        for split in ('val','test'):
+            inner=cfg.data[split].get('dataset',cfg.data[split])
+            inner['pipeline']=[reanchor]+list(inner['pipeline'])
+            # The dataset only warps GT when it can discover point_cloud_range from a
+            # transform; LoadStaticPrior is the author hook for it (prior disabled = zeros).
+            hooked=0
+            for transform in inner['pipeline']:
+                if transform['type']=='LoadStaticPrior':
+                    transform['point_cloud_range']=list(cfg.point_cloud_range)
+                    hooked+=1
+            if hooked!=1:
+                raise RuntimeError('Expected exactly one LoadStaticPrior to carry point_cloud_range')
     # Logging/figure output is excluded from numerical configuration fingerprints.
     if args.precision=='amp_cp':
         enable_checkpointing(cfg.model)
@@ -64,7 +88,10 @@ def main():
         author_sha256=hashlib.sha256(author.read_bytes()).hexdigest(),
         model=cfg.model, optimizer=cfg.optimizer, lr_config=cfg.lr_config,
         runner=cfg.runner, gpus=args.gpus, batch=args.batch,
-        precision=args.precision, seed=0),sort_keys=True,default=str).encode()).hexdigest()
+        precision=args.precision, seed=0,
+        **({} if args.variant=='prosd' and args.reanchor_translation is None and not args.reanchor_yaw
+           else dict(variant=args.variant, reanchor_translation=args.reanchor_translation,
+                     reanchor_yaw=args.reanchor_yaw))),sort_keys=True,default=str).encode()).hexdigest()
     cfg.custom_hooks.append(dict(type='ProSDRunHook',priority='LOWEST',
         pilot_updates=args.pilot_updates,stop_after_epoch=args.stop_after_epoch,
         fingerprint=fingerprint,resume=bool(args.resume)))
