@@ -47,6 +47,8 @@ class LSSViewTransformer(BaseModule):
             depth distribution as `STS: Surround-view Temporal Stereo for
             Multi-view 3D Detection`.
         collapse_z (bool): Whether to collapse in z direction.
+        strict_voxel_bounds (bool): Use half-open metric cells for frustum
+            pooling. Default False preserves the original M quantization.
     """
 
     def __init__(
@@ -61,8 +63,14 @@ class LSSViewTransformer(BaseModule):
         collapse_z=True,
         with_cp=False,
         with_depth_from_lidar=False,
+        strict_voxel_bounds=False,
     ):
         super(LSSViewTransformer, self).__init__()
+        if type(strict_voxel_bounds) is not bool:
+            raise TypeError('strict_voxel_bounds must be a bool')
+        if strict_voxel_bounds and accelerate:
+            raise ValueError('strict bounds require per-frame pooling ranks')
+        self.strict_voxel_bounds = strict_voxel_bounds
         self.with_cp = with_cp
         self.grid_config = grid_config
         self.downsample = downsample
@@ -114,6 +122,18 @@ class LSSViewTransformer(BaseModule):
         self.grid_lower_bound = torch.Tensor([cfg[0] for cfg in [x, y, z]])
         self.grid_interval = torch.Tensor([cfg[2] for cfg in [x, y, z]])
         self.grid_size = torch.Tensor([(cfg[1] - cfg[0]) / cfg[2] for cfg in [x, y, z]])
+        if self.strict_voxel_bounds:
+            # Construct planes from the configuration, before any float32
+            # rounding. A plain floor loses z=0 even in float64 on M's grid.
+            from decimal import Decimal
+            self._metric_edges = []
+            for axis in (x, y, z):
+                lo, hi, step = (Decimal(str(v)) for v in axis)
+                if step <= 0 or hi <= lo or (hi - lo) % step:
+                    raise ValueError('expected an integral number of metric cells')
+                count = int((hi - lo) / step)
+                self._metric_edges.append(tuple(float(lo + i * step) for i in range(count + 1)))
+            self.grid_size = torch.tensor([len(edges) - 1 for edges in self._metric_edges])
 
     def create_frustum(self, depth_cfg, input_size, downsample):
         """Generate the frustum template for each image.
@@ -218,6 +238,13 @@ class LSSViewTransformer(BaseModule):
         ranks_bev, ranks_depth, ranks_feat, interval_starts, interval_lengths = self.voxel_pooling_prepare_v2(coor)
         # no points within the predefined bev receptive field
         if ranks_feat is None:
+            if self.strict_voxel_bounds:
+                # Strict rejection can leave no in-domain samples. Retain
+                # both graph edges and the same ZYX layout as BEVPoolv2.
+                x, y, z = self.grid_size.tolist()
+                zero = feat[..., :0].sum() + depth[..., :0].sum()
+                dummy = feat.new_zeros((feat.size(0), feat.size(2), z, y, x)) + zero
+                return torch.cat(dummy.unbind(2), 1) if self.collapse_z else dummy
             print('warning ---> no points within the predefined '
                   'bev receptive field')
             dummy = torch.zeros(size=[feat.shape[0], feat.shape[2], int(self.grid_size[2]), int(self.grid_size[0]), int(self.grid_size[1])]).to(feat)
@@ -268,8 +295,18 @@ class LSSViewTransformer(BaseModule):
         ranks_feat = ranks_feat.reshape(B, N, 1, H, W)
         ranks_feat = ranks_feat.expand(B, N, D, H, W).flatten()
         # convert coordinate into the voxel space
-        coor = ((coor - self.grid_lower_bound.to(coor)) /
-                self.grid_interval.to(coor))
+        if self.strict_voxel_bounds:
+            # Use the actual stored coordinates. Values below the first
+            # plane get -1 and the upper plane gets size, both discarded.
+            coor = torch.stack([
+                torch.bucketize(axis.double().contiguous(),
+                                torch.tensor(edges, dtype=torch.float64, device=coor.device),
+                                right=True) - 1
+                for axis, edges in zip(coor.unbind(-1), self._metric_edges)
+            ], -1)
+        else:
+            coor = ((coor - self.grid_lower_bound.to(coor)) /
+                    self.grid_interval.to(coor))
         coor = coor.long().view(num_points, 3)
         batch_idx = torch.arange(0, B).reshape(B, 1). \
             expand(B, num_points // B).reshape(num_points, 1).to(coor)
